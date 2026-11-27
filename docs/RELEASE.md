@@ -6,8 +6,8 @@ De repository `unf0rg0tt3n/hermes-vox` is **privé**. CI draait bij iedere push 
 
 - JDK 17 (Temurin), Android SDK 35 / build-tools 35.0.0 en de Gradle **8.9-wrapper**, inclusief gecontroleerde distributiechecksum.
 - `python3 scripts/prepare-model.py` en `python3 scripts/prepare-pap-runtime.py` halen de vastgepinde assets op en controleren SHA-256. Geen download vanuit de app.
-- CI: bronregressietest, `testDebugUnitTest assembleDebug lintDebug`. Debug-APK en test-/lintrapporten blijven 7 dagen beschikbaar als Actions-artifact.
-- Release: dezelfde tests en lint, plus `assembleRelease bundleRelease`; verificatie met `apksigner` en `jarsigner`. Alleen de ondertekende APK, AAB en `SHA256SUMS` worden 14 dagen bewaard.
+- CI: bronregressietest, `testDebugUnitTest assembleDebug lintDebug`. Bij pushes naar `main` wordt de debug-APK automatisch gepubliceerd naar **GitHub Packages** (`com.dkict.hermesvox:hermes-vox-debug`), zodat Actions-artifacts schoon blijven.
+- Release: dezelfde tests en lint, plus `assembleRelease bundleRelease`; verificatie met `apksigner` en `jarsigner`. Maakt automatisch een officiële **GitHub Release** (`v<version_name>`) aan met de ondertekende APK, AAB en `SHA256SUMS`.
 - De huidige `applicationId` is **`com.dkict.hermesvox`**. De app vereist Android 12 (API 31) of hoger; target/compile SDK is 35. Controleer vóór Play-publicatie ook de dan geldende target-SDK- en beleidsvereisten.
 
 ## Eenmalige inrichting op GitHub
@@ -66,4 +66,4 @@ Voor een lokale release zijn **alle vier** signing-omgevingsvariabelen `ANDROID_
 
 De release-job decodeert de keystore uitsluitend onder `$RUNNER_TEMP`, met beperkte bestandsrechten. Een shell-trap en een `always()`-cleanup verwijderen die weer, ook na een buildfout. Alleen de drie expliciete distributiebestanden worden geüpload, nooit een volledige werkmap, Gradle-cache, keystore of secretbestand. Bij een harde runnerstoring is cleanup niet gegarandeerd; daarom worden uitsluitend kortlevende GitHub-hosted runners gebruikt. Debug-APK's en rapporten zijn ontwikkelartifacts, geen productiereleases.
 
-De workflow maakt geen tag/draft-release en heeft geen schrijf-token nodig. Wil je later een GitHub Release, maak die bewust handmatig aan op de geteste commit en voeg alleen de drie distributiebestanden toe. Ook in een privé-repository blijven downloadrechten, artifactretentie en eventuele verdere verspreiding jouw verantwoordelijkheid.
+De release-workflow maakt direct de officiële GitHub Release aan op basis van de geteste commit en voegt de drie distributiebestanden toe. Ook in een privé-repository blijven downloadrechten en eventuele verdere verspreiding jouw verantwoordelijkheid.

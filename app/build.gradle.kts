@@ -1,6 +1,6 @@
 import java.security.MessageDigest
 
-plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("maven-publish") }
 
 // Signing material is supplied by the release job, never stored in the project.
 val signingEnvironment = listOf(
@@ -97,3 +97,30 @@ val verifyPapRuntime by tasks.registering {
     }
 }
 tasks.named("preBuild") { dependsOn(verifyPapRuntime) }
+
+val ciPackageVersion = System.getenv("CI_PACKAGE_VERSION") ?: "0.1.0-dev"
+afterEvaluate {
+    publishing {
+        publications {
+            register<MavenPublication>("debugApk") {
+                groupId = "com.dkict.hermesvox"
+                artifactId = "hermes-vox-debug"
+                version = ciPackageVersion
+                artifact(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")) {
+                    builtBy(tasks.named("assembleDebug"))
+                }
+            }
+        }
+        repositories {
+            maven {
+                name = "GitHubPackages"
+                url = uri("https://maven.pkg.github.com/unf0rg0tt3n/hermes-vox")
+                credentials {
+                    username = System.getenv("GITHUB_ACTOR") ?: "unf0rg0tt3n"
+                    password = System.getenv("GITHUB_TOKEN")
+                }
+            }
+        }
+    }
+}
+
