@@ -1,0 +1,21 @@
+services:
+  hermes-vox-speech:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hermes-vox-speech
+    restart: unless-stopped
+    ports:
+      - "8018:8018"
+    environment:
+      - SPEECH_API_TOKEN=${SPEECH_API_TOKEN:-}
+      - HF_HOME=/data/models/huggingface
+    # Relative to this Compose file; keep model data outside version control.
+    volumes:
+      - ./data/models/huggingface:/data/models/huggingface
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8018/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

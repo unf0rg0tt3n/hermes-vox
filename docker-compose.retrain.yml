@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hermes_vox}
+      POSTGRES_USER: ${POSTGRES_USER:-hermes}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?database password required}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["uvicorn", "retraining.service:app_from_env", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-hermes}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-hermes_vox}
+      ARTIFACT_ROOT: /data/artifacts
+      TOKENS_FILE: /run/secrets/tokens.json
+    volumes:
+      - artifacts:/data/artifacts
+      - ./tokens.json:/run/secrets/tokens.json:ro
+    ports:
+      - "${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "-m", "retraining.worker"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-hermes}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-hermes_vox}
+      ARTIFACT_ROOT: /data/artifacts
+      WHISPER_BASE: ${WHISPER_BASE:-openai/whisper-small}
+      TRAIN_STEPS: ${TRAIN_STEPS:-20}
+      TRAIN_TIMEZONE: ${TRAIN_TIMEZONE-Europe/Amsterdam}
+      TRAIN_WINDOW_START: ${TRAIN_WINDOW_START-04:00}
+      TRAIN_WINDOW_END: ${TRAIN_WINDOW_END-06:00}
+    volumes:
+      - artifacts:/data/artifacts
+
+volumes:
+  db_data:
+  artifacts:

@@ -1,0 +1,79 @@
+# Merge into the existing Hermes project; never start a separate stack.
+# docker compose -p hermes -f <existing-compose> -f compose.integration.yaml ...
+# Secrets are provisioned out of band, never committed.
+# ./data paths resolve relative to the FIRST Compose file (the existing project).
+# Create data/retraining/{db,artifacts,cache,secrets} there and provision
+# secrets/{db-password,runtime.env,tokens.json} with restrictive permissions.
+# Keep this host data outside version control. The loopback API port is for a
+# host-side trusted HTTPS reverse proxy; adapt networking for a container proxy.
+services:
+  vox-retraining-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hermes_vox
+      POSTGRES_USER: hermes
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password
+    volumes:
+      - ./data/retraining/db:/var/lib/postgresql/data
+      - ./data/retraining/secrets/db-password:/run/secrets/db-password:ro
+    networks: [vox-retraining]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U hermes -d hermes_vox']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  vox-retraining-api:
+    image: ${VOX_API_IMAGE:?pin the verified API image ID}
+    pull_policy: never
+    restart: unless-stopped
+    command: [uvicorn, 'retraining.service:app_from_env', --factory, --host, 0.0.0.0, --port, '8000', --root-path, /retraining]
+    depends_on:
+      vox-retraining-db:
+        condition: service_healthy
+    env_file: [./data/retraining/secrets/runtime.env]
+    environment:
+      ARTIFACT_ROOT: /data/artifacts
+      TOKENS_FILE: /run/secrets/tokens.json
+    volumes:
+      - ./data/retraining/artifacts:/data/artifacts
+      - ./data/retraining/secrets/tokens.json:/run/secrets/tokens.json:ro
+    ports: ['127.0.0.1:8017:8000']
+    networks: [vox-retraining]
+    healthcheck:
+      test: [CMD, python, -c, "import os; from sqlalchemy import create_engine,text; c=create_engine(os.environ['DATABASE_URL']).connect(); assert c.execute(text('select version from schema_versions')).scalar()==1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  vox-retraining-worker:
+    # Deliberate double gate: profile opt-in AND explicit start, no restart.
+    profiles: [vox-training-approved]
+    image: ${VOX_WORKER_IMAGE:-hermes-vox-worker:NOT-VERIFIED}
+    pull_policy: never
+    restart: 'no'
+    command: [python, -m, retraining.worker]
+    depends_on:
+      vox-retraining-db:
+        condition: service_healthy
+    env_file: [./data/retraining/secrets/runtime.env]
+    environment:
+      ARTIFACT_ROOT: /data/artifacts
+      HF_HOME: /data/cache
+      WHISPER_BASE: openai/whisper-small
+      TRAIN_STEPS: '20'
+      TZ: Europe/Amsterdam
+      TRAIN_TIMEZONE: Europe/Amsterdam
+      TRAIN_WINDOW_START: '04:00'
+      TRAIN_WINDOW_END: '06:00'
+      OMP_NUM_THREADS: '2'
+    volumes:
+      - ./data/retraining/artifacts:/data/artifacts
+      - ./data/retraining/cache:/data/cache
+    networks: [vox-retraining]
+    cpus: 2.0
+    mem_limit: 4g
+
+networks:
+  vox-retraining: {}

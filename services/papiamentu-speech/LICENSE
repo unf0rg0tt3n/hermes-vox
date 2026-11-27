@@ -1,0 +1,16 @@
+Model Licensing Notice
+
+The Papiamentu speech models used in this service are developed and released by Meta AI under the Massively Multilingual Speech (MMS) project:
+
+1. Text-to-Speech (TTS):
+   - Model: facebook/mms-tts-pap
+   - Architecture: VITS
+   - License: Creative Commons Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
+   - Permitted use: Strictly non-commercial research, personal, and homelab use. Commercial use is not permitted under this license.
+
+2. Automatic Speech Recognition (ASR):
+   - Model: facebook/mms-1b-all with adapter.pap.safetensors
+   - Architecture: Wav2Vec2 with language adapter
+   - License: CC-BY-NC 4.0
+
+Whisper (Systran/faster-whisper) models used for Dutch (nl) and English (en) in Speaches are licensed under the Apache 2.0 License.

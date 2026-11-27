@@ -1,0 +1,8 @@
+Vosk small Dutch model vosk-model-small-nl-0.22
+Copyright: upstream model contributors / Alpha Cephei
+Source: https://alphacephei.com/vosk/models/vosk-model-small-nl-0.22.zip
+Model catalog: https://alphacephei.com/vosk/models (Apache 2.0)
+SHA-256: 039811c3b829de64e4f123a9f684a53784005b212a346ac0b899dc7efce2ed0a
+Unmodified upstream archive, including upstream README.
+Vosk Android 0.3.47: Apache 2.0; JNA 5.13.0: LGPL 2.1 or Apache 2.0 (Apache option used).
+See APACHE-2.0.txt.

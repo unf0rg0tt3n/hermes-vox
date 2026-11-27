@@ -1,0 +1,116 @@
+name: Signed Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'Unique increasing version code (1..2100000000)'
+        required: true
+        type: string
+      version_name:
+        description: 'Version X.Y.Z, optionally with a prerelease suffix'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-production-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Only reviewed default-branch code may receive production secrets.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: android-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      RELEASE_VERSION_CODE: ${{ inputs.version_code }}
+      RELEASE_VERSION_NAME: ${{ inputs.version_name }}
+    steps:
+      - name: Validate explicit version inputs
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re
+          code = os.environ['RELEASE_VERSION_CODE']
+          name = os.environ['RELEASE_VERSION_NAME']
+          if not re.fullmatch(r'[1-9][0-9]{0,9}', code) or int(code) > 2100000000:
+              raise SystemExit('Invalid version code: use 1..2100000000 without leading zeroes')
+          if len(name) > 64 or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?', name):
+              raise SystemExit('Invalid version name: use X.Y.Z with an optional safe prerelease suffix')
+          PY
+      - name: Require environment secrets
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for variable in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!variable//[[:space:]]/}" ]]; then
+              printf '::error::Missing required environment secret: %s\n' "$variable"
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
+      - name: Install Android SDK 35
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Prepare checksum-pinned offline assets
+        run: |
+          python3 scripts/prepare-model.py
+          python3 scripts/prepare-pap-runtime.py
+      - name: Test, sign and verify release
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/hermes-vox-release.keystore"
+          trap 'rm -f -- "$ANDROID_KEYSTORE_PATH"' EXIT
+          python3 - <<'PY'
+          import base64, os
+          from pathlib import Path
+          raw = ''.join(os.environ['ANDROID_KEYSTORE_BASE64'].split())
+          data = base64.b64decode(raw, validate=True)
+          if not data:
+              raise SystemExit('Empty decoded keystore')
+          Path(os.environ['ANDROID_KEYSTORE_PATH']).write_bytes(data)
+          PY
+          unset ANDROID_KEYSTORE_BASE64
+          python3 scripts/test_public_source.py
+          bash ./gradlew --no-daemon --no-configuration-cache testDebugUnitTest lintDebug assembleRelease bundleRelease
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/hermes-vox.apk
+          cp app/build/outputs/bundle/release/app-release.aab dist/hermes-vox.aab
+          (cd dist && sha256sum hermes-vox.apk hermes-vox.aab > SHA256SUMS)
+      - name: Remove temporary signing material
+        if: ${{ always() }}
+        shell: bash
+        run: rm -f -- "$RUNNER_TEMP/hermes-vox-release.keystore"
+      - name: Upload signed APK and AAB only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: hermes-vox-${{ inputs.version_name }}-${{ inputs.version_code }}
+          path: |
+            dist/hermes-vox.apk
+            dist/hermes-vox.aab
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
