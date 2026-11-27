@@ -5,6 +5,18 @@ Native Android voice client for the Hermes Agent ecosystem with offline wake wor
 - **Application ID:** `com.dkict.hermesvox`
 - **Repository:** `https://github.com/unf0rg0tt3n/hermes-vox`
 
+<p align="center">
+  <img src="docs/assets/hermes-vox-demo.gif" width="340" alt="Hermes Vox Voice Client Demo" /><br>
+  <em>Geanimeerde interactie: Handsfree standby, "Hé Hermes" wake-word, Vosk STT en lokale spraaksynthese.</em>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshot-main.png" width="23%" alt="Voice Interface" />
+  <img src="docs/assets/screenshot-listening.png" width="23%" alt="Active Listening & Equalizer" />
+  <img src="docs/assets/screenshot-settings.png" width="23%" alt="Instellingen & Offline Papiamentu TTS" />
+  <img src="docs/assets/screenshot-voicematch.png" width="23%" alt="Voice Match Kalibratie" />
+</p>
+
 ---
 
 ## Architecture & Features
