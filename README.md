@@ -186,3 +186,10 @@ Once the stack is running:
 - **Audio processing:** Wake words and Voice Match stay on-device. Server STT is enabled by default: dictation audio goes to your configured server, including handsfree auto-send. Disable server STT for local Vosk recognition. Correction uploads are a separate opt-in and require explicit submission; opting out of corrections does not disable server STT.
 - **Credential Storage:** Gateway tokens on Android are stored encrypted in the Android Keystore (AES-GCM). Server bearer tokens are stored in strict permission files (`chmod 0600`).
 - **No Automatic Activation:** Candidate Whisper models require explicit manual verification and promotion via the model registry before being deployed to the active speech recognition pipeline.
+
+---
+
+## License
+
+This project is licensed under the **PolyForm Noncommercial License 1.0.0** (`LICENSE`).
+You are free to view, use, modify, and share this software for noncommercial purposes. Commercial use, resale, and monetization are strictly prohibited.
